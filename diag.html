@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Диагностика — Бакинских Комиссаров, 33А</title>
+<!-- Специально написано максимально просто: без сеток, переменных и новых
+     свойств CSS, на старом JavaScript. Если не работает даже эта страница —
+     значит дело в самом устройстве или в соединении. -->
+<style>
+  body { margin:0; padding:14px; background:#fff; color:#111;
+         font-family:-apple-system,"Segoe UI",Arial,sans-serif;
+         font-size:17px; line-height:1.45; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:22px 0 8px; padding-top:12px;
+       border-top:2px solid #ccc; }
+  .sub { color:#666; font-size:14px; margin-bottom:6px; }
+  .row { padding:9px 0; border-bottom:1px solid #e2e2e2; }
+  .name { font-weight:700; }
+  .ok   { color:#0a6b2e; font-weight:700; }
+  .fail { color:#b00016; font-weight:700; }
+  .wait { color:#8a6d00; font-weight:700; }
+  .box { border:2px solid #bbb; width:150px; height:96px; margin-top:8px;
+         background:#f3f3f3; overflow:hidden; }
+  .box img { width:150px; height:96px; }
+  code { background:#eee; padding:1px 4px; font-size:14px; word-break:break-all; }
+  button { font-size:17px; padding:12px 18px; margin-top:14px; }
+</style>
+</head>
+<body>
+
+<h1>Диагностика загрузки фотографий</h1>
+<div class="sub">Сделайте скриншот этой страницы целиком и пришлите.</div>
+
+<h2>1. Показываются ли картинки</h2>
+<div id="tests"></div>
+
+<h2>2. Устройство и браузер</h2>
+<div id="env"></div>
+
+<h2>3. Что умеет браузер</h2>
+<div id="feat"></div>
+
+<button onclick="location.reload()">Проверить заново</button>
+
+<script>
+/* Намеренно старый синтаксис: var, function, никаких стрелок и шаблонов —
+   чтобы страница работала даже на очень старых браузерах. */
+(function () {
+  var stamp = Date.now();
+
+  var TESTS = [
+    { name: "JPEG 900 px",  url: "img/hero-s.jpg" },
+    { name: "WebP 900 px",  url: "img/hero-s.webp" },
+    { name: "JPEG 1400 px", url: "img/hero.jpg" },
+    { name: "Картинка внутри страницы", url:
+      "data:image/gif;base64,R0lGODlhCgAKAIABAAAA//8AACH5BAEAAAEALAAAAAAKAAoAAAIRjI+py+0Po5y02ouz3rz7rxUAOw==" }
+  ];
+
+  var box = document.getElementById("tests");
+
+  for (var i = 0; i < TESTS.length; i++) {
+    (function (t) {
+      var row = document.createElement("div");
+      row.className = "row";
+
+      var label = document.createElement("div");
+      label.className = "name";
+      label.appendChild(document.createTextNode(t.name));
+
+      var status = document.createElement("div");
+      status.className = "wait";
+      status.appendChild(document.createTextNode("загружается…"));
+
+      var frame = document.createElement("div");
+      frame.className = "box";
+
+      var img = new Image();
+      var started = Date.now();
+
+      img.onload = function () {
+        var ms = Date.now() - started;
+        status.className = "ok";
+        status.innerHTML = "ЕСТЬ &mdash; " + img.naturalWidth + "&times;" +
+                           img.naturalHeight + ", " + ms + " мс";
+        frame.appendChild(img);
+      };
+      img.onerror = function () {
+        var ms = Date.now() - started;
+        status.className = "fail";
+        status.innerHTML = "НЕ ЗАГРУЗИЛАСЬ (" + ms + " мс)";
+      };
+
+      setTimeout(function () {
+        if (!img.complete || img.naturalWidth === 0) {
+          if (status.className === "wait") {
+            status.className = "fail";
+            status.innerHTML = "НЕ УСПЕЛА за 20 секунд";
+          }
+        }
+      }, 20000);
+
+      img.src = t.url.indexOf("data:") === 0 ? t.url : t.url + "?d=" + stamp;
+
+      row.appendChild(label);
+      row.appendChild(status);
+      row.appendChild(frame);
+      box.appendChild(row);
+    })(TESTS[i]);
+  }
+
+  function line(where, name, value) {
+    var d = document.createElement("div");
+    d.className = "row";
+    d.innerHTML = '<span class="name">' + name + ":</span> " + value;
+    document.getElementById(where).appendChild(d);
+  }
+
+  var n = navigator;
+  line("env", "Браузер", "<code>" + n.userAgent + "</code>");
+  line("env", "Экран", screen.width + "×" + screen.height +
+       ", окно " + window.innerWidth + "×" + window.innerHeight +
+       ", плотность " + (window.devicePixelRatio || 1));
+  line("env", "Сеть", n.onLine ? "подключена" : "НЕТ СЕТИ");
+
+  var c = n.connection || n.mozConnection || n.webkitConnection;
+  if (c) {
+    line("env", "Тип соединения", (c.effectiveType || "?") +
+         ", скорость ~" + (c.downlink || "?") + " Мбит/с" +
+         (c.saveData ? ", <b class='fail'>ВКЛЮЧЕНА ЭКОНОМИЯ ТРАФИКА</b>" : ""));
+  } else {
+    line("env", "Тип соединения", "браузер не сообщает");
+  }
+  line("env", "Адрес страницы", "<code>" + location.href + "</code>");
+
+  function sup(prop, val) {
+    try {
+      return (window.CSS && CSS.supports && CSS.supports(prop, val))
+        ? '<span class="ok">да</span>' : '<span class="fail">НЕТ</span>';
+    } catch (e) { return "?"; }
+  }
+  line("feat", "aspect-ratio", sup("aspect-ratio", "16/10"));
+  line("feat", "object-fit", sup("object-fit", "cover"));
+  line("feat", "display:contents", sup("display", "contents"));
+  line("feat", "clamp()", sup("width", "clamp(1px,2px,3px)"));
+  line("feat", "color-mix()", sup("color", "color-mix(in srgb, red 50%, blue)"));
+  line("feat", "Тег picture", ("HTMLPictureElement" in window)
+       ? '<span class="ok">да</span>' : '<span class="fail">НЕТ</span>');
+  line("feat", "JavaScript", '<span class="ok">работает</span>');
+})();
+</script>
+</body>
+</html>
